@@ -81,6 +81,7 @@ Comments, notifications and activity log come later.
 - Cloned to `C:\Users\SOHEIL\Documents\Projects\Teamboard`
 - `apps/web` created with create-next-app (TypeScript, Tailwind, ESLint, App Router, src dir)
 - `apps/api` created with the NestJS CLI (CommonJS + Jest). The `@nestjs/observe` package that the CLI added was removed from the code and uninstalled.
-- Nothing committed yet since the initial GitHub commit.
+- Project structure committed and pushed in two commits (`46ad744` api, `d3a8b0c` web + CLAUDE.md).
+- Decided: local PostgreSQL for development runs in Docker (docker-compose). Neon is kept for production deploy. Docker Desktop is being installed (needs WSL2).
 
-**Next step:** make the first commit of the project structure, then start Prisma and the database schema in `apps/api`.
+**Next step:** finish installing Docker Desktop, add a `docker-compose.yml` with PostgreSQL, then set up Prisma and the database schema in `apps/api`.
