@@ -33,7 +33,7 @@ Multi-level access control: a user only sees data from their own workspaces, and
 - Frontend: Next.js (App Router, `src/` dir) + React, Tailwind CSS + shadcn/ui
 - Backend: NestJS (CommonJS, Jest)
 - Database: PostgreSQL + Prisma
-- Auth: Auth.js / JWT
+- Auth: handled entirely by NestJS (no Auth.js). Short-lived JWT access token + refresh token in an `httpOnly` cookie, stored hashed in the DB, rotated on every refresh. Guards and Socket.io verify the same access token.
 - Real-time: Socket.io
 - Tests: Jest (backend), Playwright (e2e)
 - DevOps: Docker + GitHub Actions
