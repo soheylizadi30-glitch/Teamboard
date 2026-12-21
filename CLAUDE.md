@@ -82,6 +82,10 @@ Comments, notifications and activity log come later.
 - `apps/web` created with create-next-app (TypeScript, Tailwind, ESLint, App Router, src dir)
 - `apps/api` created with the NestJS CLI (CommonJS + Jest). The `@nestjs/observe` package that the CLI added was removed from the code and uninstalled.
 - Project structure committed and pushed in two commits (`46ad744` api, `d3a8b0c` web + CLAUDE.md).
-- Decided: local PostgreSQL for development runs in Docker (docker-compose). Neon is kept for production deploy. Docker Desktop is being installed (needs WSL2).
+- Local dev database: PostgreSQL 17 in Docker via root `docker-compose.yml` (user/password/db all `teamboard`, port 5432). Neon is kept for production deploy. Docker Desktop + WSL2 installed.
+- Prisma **7.10.1** (pinned to v7: the npm `latest` tag points to an 8.0 release candidate). Uses `@prisma/adapter-pg`; `prisma.config.ts` loads `.env` via `dotenv`. Client is generated to `apps/api/src/generated/prisma` with `moduleFormat = "cjs"` (git-ignored; run `npx prisma generate`).
+- MVP schema and `init` migration done (8 tables). Design decisions: UUID keys, roles on Membership, invitation `tokenHash` (SHA-256), derived "expired" status, `Task.position Float` (midpoint ordering), fixed `TaskStatus` enum, workspace-level labels. Rules the DB can't enforce are noted as comments in `schema.prisma` for the service layer.
+- PR #1 (`chore/database-setup`) merged into `main`. GitHub CLI (`gh`) installed and logged in.
+- Run all Prisma/npm commands for the backend from `apps/api`, git commands from the repo root.
 
-**Next step:** finish installing Docker Desktop, add a `docker-compose.yml` with PostgreSQL, then set up Prisma and the database schema in `apps/api`.
+**Next step:** authentication in `apps/api` (sign up, log in, JWT, password hashing), on a new branch.
