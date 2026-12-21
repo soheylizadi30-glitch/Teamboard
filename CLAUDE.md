@@ -49,7 +49,7 @@ Only the root has a `.git` folder. Do not create nested git repos.
 
 ## Database model (MVP draft, agreed)
 - **User**: email, name, password hash, avatar
-- **Workspace**: name, owner
+- **Workspace**: name. No `ownerId` column: the owner is the Membership with role OWNER (single source of truth).
 - **Membership**: user ↔ workspace with role (OWNER / ADMIN / MEMBER)
 - **Invitation**: email, token, expiry, status
 - **Project**: belongs to a workspace
