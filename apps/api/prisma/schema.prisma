@@ -30,8 +30,28 @@ model User {
 
   memberships     Membership[]
   sentInvitations Invitation[]
-  assignedTasks   Task[]       @relation("TaskAssignee")
-  createdTasks    Task[]       @relation("TaskCreator")
+  assignedTasks   Task[]         @relation("TaskAssignee")
+  createdTasks    Task[]         @relation("TaskCreator")
+  refreshTokens   RefreshToken[]
+}
+
+// One row per issued refresh token. Tokens from one login share a familyId (= one session).
+// Each token is single-use: using it revokes it and issues the next one in the family.
+// Using an already revoked token means it was stolen, so the whole family is revoked.
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  // SHA-256 of the random token in the cookie; the raw token is never stored.
+  tokenHash String    @unique
+  familyId  String    @db.Uuid
+  userId    String    @db.Uuid
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
 }
 
 model Workspace {
