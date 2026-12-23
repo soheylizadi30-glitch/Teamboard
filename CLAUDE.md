@@ -96,4 +96,11 @@ Comments, notifications and activity log come later.
 - e2e tests: `npm run test:e2e` (18 tests). They use a separate `teamboard_test` database (created and migrated by `test/setup/global-setup.ts`, wiped before each test); override with `TEST_DATABASE_URL`. Jest maps `./x.js` imports to `.ts` for the generated Prisma client.
 - PowerShell 5.1 `Invoke-WebRequest` drops a manually set `Cookie` header: use `curl.exe` for manual cookie tests.
 
-**Next step:** open and merge the `feat/auth` PR, then GitHub Actions CI (build, lint, unit + e2e tests with a Postgres service).
+- PR #2 (auth) and PR #3 (CI) merged. GitHub Actions (`.github/workflows/ci.yml`) runs on PRs and pushes to `main`: `api` job (lint, build, unit, e2e with a `postgres:17-alpine` service) and `web` job (lint, build). Node 26, `actions/checkout@v7`, `actions/setup-node@v7`.
+- Workspaces API on branch `feat/workspaces`:
+  - `POST /workspaces` (creator becomes OWNER via nested write), `GET /workspaces` (own only), `GET/PATCH/DELETE /workspaces/:workspaceId`, `GET /workspaces/:workspaceId/members`.
+  - `@WorkspaceRole(minRole)` = metadata + `WorkspaceRoleGuard`. Role rank OWNER > ADMIN > MEMBER (`workspace-roles.ts`). Non-member or unknown/invalid id → 404 (hides existence); member with too low a role → 403. Guard puts the membership on `request.membership` (`@CurrentMembership()`).
+  - Routes without `:workspaceId` (projects, tasks) will need the guard to resolve the workspace from the resource.
+- e2e: 30 tests. `test/utils/auth.ts` has `registerUser()`; tests add members directly with Prisma until invitations exist.
+
+**Next step:** open and merge the `feat/workspaces` PR, then Projects API (workspace-scoped, using `WorkspaceRoleGuard`).
