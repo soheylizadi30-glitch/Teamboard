@@ -9,6 +9,10 @@ import { Prisma } from '../generated/prisma/client';
 import { PublicUser, UsersService } from '../users/users.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import {
+  IssuedRefreshToken,
+  RefreshTokenService,
+} from './refresh-token.service';
 
 /** Claims inside the access token. `sub` (subject) is the standard JWT claim for the user id. */
 export interface JwtPayload {
@@ -16,9 +20,15 @@ export interface JwtPayload {
   email: string;
 }
 
-export interface AuthResult {
+/** Response body of register/login/refresh. The refresh token goes in a cookie, not here. */
+export interface AuthResponse {
   user: PublicUser;
   accessToken: string;
+}
+
+/** What the service hands to the controller: the body plus the cookie to set. */
+export interface AuthSession extends AuthResponse {
+  refreshToken: IssuedRefreshToken;
 }
 
 @Injectable()
@@ -32,9 +42,10 @@ export class AuthService {
   constructor(
     private readonly users: UsersService,
     private readonly jwt: JwtService,
+    private readonly refreshTokens: RefreshTokenService,
   ) {}
 
-  async register(dto: RegisterDto): Promise<AuthResult> {
+  async register(dto: RegisterDto): Promise<AuthSession> {
     const existing = await this.users.findByEmailWithPassword(dto.email);
     if (existing) {
       throw new ConflictException('Email is already registered');
@@ -43,13 +54,13 @@ export class AuthService {
     // argon2id by default; the salt is generated and stored inside the hash string.
     const passwordHash = await argon2.hash(dto.password);
 
+    let user: PublicUser;
     try {
-      const user = await this.users.create({
+      user = await this.users.create({
         email: dto.email,
         name: dto.name,
         passwordHash,
       });
-      return { user, accessToken: await this.signAccessToken(user) };
     } catch (error) {
       // Two sign-ups with the same email at the same moment: the check above passed
       // for both, but the database's unique constraint rejects the second one.
@@ -61,9 +72,10 @@ export class AuthService {
       }
       throw error;
     }
+    return this.startSession(user);
   }
 
-  async login(dto: LoginDto): Promise<AuthResult> {
+  async login(dto: LoginDto): Promise<AuthSession> {
     const user = await this.users.findByEmailWithPassword(dto.email);
 
     // Always run one argon2 verify, even for an unknown email, so response time
@@ -79,7 +91,36 @@ export class AuthService {
     }
 
     const { passwordHash: _passwordHash, ...publicUser } = user;
-    return { user: publicUser, accessToken: await this.signAccessToken(user) };
+    return this.startSession(publicUser);
+  }
+
+  /** Rotates the refresh token and issues a new access token. */
+  async refresh(rawRefreshToken: string): Promise<AuthSession> {
+    const { userId, refreshToken } =
+      await this.refreshTokens.rotate(rawRefreshToken);
+
+    const user = await this.users.findById(userId);
+    if (!user) {
+      throw new UnauthorizedException('User no longer exists');
+    }
+    return {
+      user,
+      accessToken: await this.signAccessToken(user),
+      refreshToken,
+    };
+  }
+
+  logout(rawRefreshToken: string): Promise<void> {
+    return this.refreshTokens.revoke(rawRefreshToken);
+  }
+
+  /** New login: new access token + a new refresh token family. */
+  private async startSession(user: PublicUser): Promise<AuthSession> {
+    return {
+      user,
+      accessToken: await this.signAccessToken(user),
+      refreshToken: await this.refreshTokens.issue(user.id),
+    };
   }
 
   private signAccessToken(user: { id: string; email: string }) {
