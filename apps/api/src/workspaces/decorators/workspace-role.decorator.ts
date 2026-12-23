@@ -1,16 +1,31 @@
 import { applyDecorators, SetMetadata, UseGuards } from '@nestjs/common';
 import { Role } from '../../generated/prisma/client';
 import { WorkspaceRoleGuard } from '../guards/workspace-role.guard';
-import { WORKSPACE_ROLE_KEY } from '../workspace-roles';
+import {
+  WORKSPACE_ROLE_KEY,
+  WorkspaceResource,
+  WorkspaceRoleOptions,
+} from '../workspace-access';
 
 /**
- * Protects a route that has a `:workspaceId` param: the caller must be a member
- * of that workspace with at least `minRole` (OWNER > ADMIN > MEMBER).
+ * Protects a route: the caller must be a member, with at least `minRole`
+ * (OWNER > ADMIN > MEMBER), of the workspace that owns the resource in the URL.
  *
- * @example @WorkspaceRole(Role.ADMIN) // ADMIN or OWNER
+ * `resource` says which route param identifies it:
+ * - 'workspace' (default): `:workspaceId`
+ * - 'project': `:projectId`, and the workspace is looked up from the project
+ *
+ * @example @WorkspaceRole(Role.ADMIN)                          // /workspaces/:workspaceId
+ * @example @WorkspaceRole(Role.MEMBER, { resource: 'project' }) // /projects/:projectId
  */
-export const WorkspaceRole = (minRole: Role = Role.MEMBER) =>
+export const WorkspaceRole = (
+  minRole: Role = Role.MEMBER,
+  { resource = 'workspace' }: { resource?: WorkspaceResource } = {},
+) =>
   applyDecorators(
-    SetMetadata(WORKSPACE_ROLE_KEY, minRole),
+    SetMetadata(WORKSPACE_ROLE_KEY, {
+      minRole,
+      resource,
+    } satisfies WorkspaceRoleOptions),
     UseGuards(WorkspaceRoleGuard),
   );
