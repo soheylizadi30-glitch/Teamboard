@@ -99,8 +99,11 @@ Comments, notifications and activity log come later.
 - PR #2 (auth) and PR #3 (CI) merged. GitHub Actions (`.github/workflows/ci.yml`) runs on PRs and pushes to `main`: `api` job (lint, build, unit, e2e with a `postgres:17-alpine` service) and `web` job (lint, build). Node 26, `actions/checkout@v7`, `actions/setup-node@v7`.
 - Workspaces API on branch `feat/workspaces`:
   - `POST /workspaces` (creator becomes OWNER via nested write), `GET /workspaces` (own only), `GET/PATCH/DELETE /workspaces/:workspaceId`, `GET /workspaces/:workspaceId/members`.
-  - `@WorkspaceRole(minRole)` = metadata + `WorkspaceRoleGuard`. Role rank OWNER > ADMIN > MEMBER (`workspace-roles.ts`). Non-member or unknown/invalid id → 404 (hides existence); member with too low a role → 403. Guard puts the membership on `request.membership` (`@CurrentMembership()`).
-  - Routes without `:workspaceId` (projects, tasks) will need the guard to resolve the workspace from the resource.
-- e2e: 30 tests. `test/utils/auth.ts` has `registerUser()`; tests add members directly with Prisma until invitations exist.
+  - `@WorkspaceRole(minRole)` = metadata + `WorkspaceRoleGuard`. Role rank OWNER > ADMIN > MEMBER (`workspace-access.ts`). Non-member or unknown/invalid id → 404 (hides existence); member with too low a role → 403. Guard puts the membership on `request.membership` (`@CurrentMembership()`).
+- PR #4 (workspaces) merged.
+- Projects API on branch `feat/projects`, with **shallow nesting** (decided): collection routes under the parent (`POST/GET /workspaces/:workspaceId/projects`), single-resource routes standalone (`GET/PATCH/DELETE /projects/:projectId`). Tasks will follow the same pattern (`/projects/:projectId/tasks`, `/tasks/:taskId`).
+  - `@WorkspaceRole(minRole, { resource })`: `resource` picks a resolver in `src/workspaces/workspace-access.ts` (`RESOURCE_RESOLVERS`) that loads the owning workspace **from the database** (prevents IDOR). To support tasks, add a `task` resolver; the guard does not change.
+  - Permissions: projects readable by MEMBER; create/edit/delete need ADMIN.
+- e2e: 43 tests. `test/utils/auth.ts` has `registerUser()`; tests add members directly with Prisma until invitations exist.
 
-**Next step:** open and merge the `feat/workspaces` PR, then Projects API (workspace-scoped, using `WorkspaceRoleGuard`).
+**Next step:** open and merge the `feat/projects` PR, then Tasks API (CRUD, Kanban move with `position`, assignee must be a workspace member, subtasks one level deep, labels).
