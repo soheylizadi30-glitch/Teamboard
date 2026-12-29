@@ -110,7 +110,13 @@ Comments, notifications and activity log come later.
   - Ordering: a "column" is (projectId, parentId, status). The server computes positions: new tasks go to the bottom (+1000); move puts the task at the midpoint between `afterTaskId` and the next task; the column is renumbered (1000, 2000...) when the gap is < 1e-6. Clients never send positions; status changes only through `move`.
   - Ids from the request body are checked in the service (the guard only sees the URL): assignee must be a workspace member, parent must be a top-level task of the same project, `afterTaskId` must be in the target column.
   - Permissions: any MEMBER can create/edit/move; delete = creator or ADMIN+ (ownership rule in the service).
-  - Labels come in a separate PR.
-- e2e: 68 tests. `test/utils/auth.ts` has `registerUser()`; tests add members directly with Prisma until invitations exist.
+- PR #6 (tasks) merged.
+- Labels API on branch `feat/labels`:
+  - `POST/GET /workspaces/:workspaceId/labels`, `PATCH/DELETE /labels/:labelId` (manage = ADMIN, read = MEMBER), `PUT/DELETE /tasks/:taskId/labels/:labelId` (MEMBER, idempotent: upsert / deleteMany, both `204`). Guard resolver `label`.
+  - Duplicate name in a workspace → 409 (`P2002`). Color must be `#rrggbb`, stored lower-case.
+  - On attach/detach only the task is guarded; the service checks the label belongs to the task's workspace (other workspace, missing or malformed → same 404).
+  - Task responses (board, detail, create, update, move) include `labels` as plain label objects (`withLabels()` hides the TaskLabel join table).
+- Backend for build-path step 3 (projects, tasks, labels) is complete. Invitations and member management are step 4.
+- e2e: 83 tests. `test/utils/auth.ts` has `registerUser()`; tests add members directly with Prisma until invitations exist.
 
-**Next step:** open and merge the `feat/tasks` PR, then Labels API (workspace labels, attach/detach on tasks).
+**Next step:** open and merge the `feat/labels` PR, then the frontend in `apps/web`: auth pages (register, login, silent refresh), workspace and project pages, and the Kanban board with drag & drop.

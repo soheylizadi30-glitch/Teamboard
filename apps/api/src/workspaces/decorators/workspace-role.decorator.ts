@@ -15,6 +15,7 @@ import {
  * - 'workspace' (default): `:workspaceId`
  * - 'project': `:projectId`, and the workspace is looked up from the project
  * - 'task': `:taskId`, looked up through the task's project
+ * - 'label': `:labelId`
  *
  * @example @WorkspaceRole(Role.ADMIN)                          // /workspaces/:workspaceId
  * @example @WorkspaceRole(Role.MEMBER, { resource: 'project' }) // /projects/:projectId

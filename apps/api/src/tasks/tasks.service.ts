@@ -4,6 +4,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import {
+  Label,
   Membership,
   Prisma,
   Role,
@@ -22,20 +23,35 @@ const POSITION_GAP = 1000;
 /** Below this gap, midpoints lose precision: the column is renumbered first. */
 const MIN_POSITION_GAP = 1e-6;
 
-/** Board card: the task, its assignee (public fields) and its subtask count. */
+/** Labels through the TaskLabel join table, alphabetically. */
+const labelsInclude = {
+  select: { label: true },
+  orderBy: { label: { name: 'asc' } },
+} satisfies Prisma.Task$labelsArgs;
+
+/** Board card: the task, its assignee (public fields), labels and subtask count. */
 const boardTaskInclude = {
   assignee: { select: publicUserSelect },
+  labels: labelsInclude,
   _count: { select: { subtasks: true } },
 } satisfies Prisma.TaskInclude;
 
 const taskDetailInclude = {
   assignee: { select: publicUserSelect },
   createdBy: { select: publicUserSelect },
+  labels: labelsInclude,
   subtasks: {
     include: { assignee: { select: publicUserSelect } },
     orderBy: [{ status: 'asc' }, { position: 'asc' }, { createdAt: 'asc' }],
   },
 } satisfies Prisma.TaskInclude;
+
+/** Turns `labels: [{ label: {...} }]` into `labels: [{...}]`: the join table stays internal. */
+function withLabels<T extends { labels: { label: Label }[] }>(
+  task: T,
+): Omit<T, 'labels'> & { labels: Label[] } {
+  return { ...task, labels: task.labels.map(({ label }) => label) };
+}
 
 /**
  * Tasks with the same project, parent and status form one ordered "column"
@@ -66,7 +82,7 @@ export class TasksService {
     }
 
     const status = dto.status ?? TaskStatus.TODO;
-    return this.prisma.task.create({
+    const task = await this.prisma.task.create({
       data: {
         title: dto.title,
         description: dto.description,
@@ -80,22 +96,25 @@ export class TasksService {
       },
       include: boardTaskInclude,
     });
+    return withLabels(task);
   }
 
   /** Top-level tasks only, column by column, in board order. */
-  findBoard(projectId: string) {
-    return this.prisma.task.findMany({
+  async findBoard(projectId: string) {
+    const tasks = await this.prisma.task.findMany({
       where: { projectId, parentId: null },
       include: boardTaskInclude,
       orderBy: [{ status: 'asc' }, { position: 'asc' }, { createdAt: 'asc' }],
     });
+    return tasks.map(withLabels);
   }
 
-  findOne(taskId: string) {
-    return this.prisma.task.findUniqueOrThrow({
+  async findOne(taskId: string) {
+    const task = await this.prisma.task.findUniqueOrThrow({
       where: { id: taskId },
       include: taskDetailInclude,
     });
+    return withLabels(task);
   }
 
   async update(taskId: string, membership: Membership, dto: UpdateTaskDto) {
@@ -103,7 +122,7 @@ export class TasksService {
       await this.assertWorkspaceMember(membership.workspaceId, dto.assigneeId);
     }
 
-    return this.prisma.task.update({
+    const task = await this.prisma.task.update({
       where: { id: taskId },
       // undefined leaves a field unchanged; null clears it.
       data: {
@@ -117,6 +136,7 @@ export class TasksService {
       },
       include: boardTaskInclude,
     });
+    return withLabels(task);
   }
 
   /** Drag & drop: puts the task right after `afterTaskId` in the `status` column. */
@@ -139,11 +159,12 @@ export class TasksService {
       dto.afterTaskId ?? null,
     );
 
-    return this.prisma.task.update({
+    const moved = await this.prisma.task.update({
       where: { id: taskId },
       data: { status: dto.status, position },
       include: boardTaskInclude,
     });
+    return withLabels(moved);
   }
 
   /** MEMBERs may delete only tasks they created; ADMIN and OWNER may delete any. */
