@@ -6,6 +6,11 @@ export function errorMessages(error: unknown): string[] {
   if (error instanceof ApiError && error.messages.length > 0) {
     return error.messages;
   }
+  // A 5xx without a message (e.g. the proxy could not reach the API) or a
+  // network failure: the problem is the server, not what the user typed.
+  if ((error instanceof ApiError && error.status >= 500) || error instanceof TypeError) {
+    return ["The server is not responding. Please try again in a moment."];
+  }
   return ["Something went wrong. Please try again."];
 }
 
