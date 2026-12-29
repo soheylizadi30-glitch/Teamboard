@@ -104,6 +104,13 @@ Comments, notifications and activity log come later.
 - Projects API on branch `feat/projects`, with **shallow nesting** (decided): collection routes under the parent (`POST/GET /workspaces/:workspaceId/projects`), single-resource routes standalone (`GET/PATCH/DELETE /projects/:projectId`). Tasks will follow the same pattern (`/projects/:projectId/tasks`, `/tasks/:taskId`).
   - `@WorkspaceRole(minRole, { resource })`: `resource` picks a resolver in `src/workspaces/workspace-access.ts` (`RESOURCE_RESOLVERS`) that loads the owning workspace **from the database** (prevents IDOR). To support tasks, add a `task` resolver; the guard does not change.
   - Permissions: projects readable by MEMBER; create/edit/delete need ADMIN.
-- e2e: 43 tests. `test/utils/auth.ts` has `registerUser()`; tests add members directly with Prisma until invitations exist.
+- PR #5 (projects) merged.
+- Tasks API on branch `feat/tasks`:
+  - `POST/GET /projects/:projectId/tasks` (board = top-level tasks with assignee and subtask count), `GET/PATCH/DELETE /tasks/:taskId`, `POST /tasks/:taskId/move { status, afterTaskId }`. Guard resolver `task` (task → project → workspace).
+  - Ordering: a "column" is (projectId, parentId, status). The server computes positions: new tasks go to the bottom (+1000); move puts the task at the midpoint between `afterTaskId` and the next task; the column is renumbered (1000, 2000...) when the gap is < 1e-6. Clients never send positions; status changes only through `move`.
+  - Ids from the request body are checked in the service (the guard only sees the URL): assignee must be a workspace member, parent must be a top-level task of the same project, `afterTaskId` must be in the target column.
+  - Permissions: any MEMBER can create/edit/move; delete = creator or ADMIN+ (ownership rule in the service).
+  - Labels come in a separate PR.
+- e2e: 68 tests. `test/utils/auth.ts` has `registerUser()`; tests add members directly with Prisma until invitations exist.
 
-**Next step:** open and merge the `feat/projects` PR, then Tasks API (CRUD, Kanban move with `position`, assignee must be a workspace member, subtasks one level deep, labels).
+**Next step:** open and merge the `feat/tasks` PR, then Labels API (workspace labels, attach/detach on tasks).
