@@ -73,7 +73,7 @@ jobs:
         run: npm run test:e2e
 
   web:
-    name: Web (lint, build)
+    name: Web (lint, unit tests, build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -94,6 +94,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Unit tests
+        run: npm test
 
       - name: Build
         run: npm run build
