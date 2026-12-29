@@ -131,4 +131,14 @@ Comments, notifications and activity log come later.
 - Libraries: shadcn/ui, TanStack Query, dnd-kit, zod (check current versions on npm before installing).
 - Pages: `/login`, `/register`, `/workspaces`, `/workspaces/[workspaceId]` (projects, members), `/projects/[projectId]` (Kanban board, task details in a side panel).
 
-**Next step:** merge the `refactor/api-prefix` PR, then frontend setup (shadcn/ui, rewrite, API client, AuthProvider) with the login and register pages.
+- PR #8 (`/api` prefix) merged.
+- **Local dev:** API on port **4000** (`PORT` in `apps/api/.env`, `npm run start:dev`), web on **3000** (`npm run dev`, `API_URL` in `apps/web/.env.local`). Two terminals; both must keep running.
+- Frontend auth on branch `feat/web-auth`:
+  - shadcn/ui **4.24** with the default `base-nova` style (components built on **Base UI**, not Radix); `cn` comes from the `cn` package (by shadcn). TanStack Query 5, zod 4, Vitest 5 (`npm test`, files `src/**/*.test.ts`, config `vitest.config.mts`). `@types/node` is 26 to match Node.
+  - `src/lib/api/client.ts` (`client-only`): in-memory access token, `apiFetch`, `ApiError { status, messages[] }`, single-flight `refreshSession()`; 401 on non-`/auth/*` routes → one refresh + one retry. Unit tested.
+  - `src/lib/auth/auth-provider.tsx`: `useAuth()` with state `loading | authenticated | anonymous`, silent refresh on load, `login/register/logout`; clears the query cache on logout/expiry. `src/app/providers.tsx` wraps QueryClient + AuthProvider.
+  - `RequireAuth` (client redirect to `/login?next=`), `safeRedirectPath()` blocks open redirects (unit tested).
+  - Pages: `/` (landing), `/login`, `/register` (route group `(auth)`), `/workspaces` (placeholder). Forms validate with zod schemas mirroring the API DTOs.
+  - CI web job now runs `npm test`.
+
+**Next step:** merge the `feat/web-auth` PR, then the workspaces pages (list, create, workspace page with projects and members).
