@@ -91,7 +91,7 @@ Comments, notifications and activity log come later.
   - `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me`.
   - argon2id password hashing; same error and timing for unknown email vs wrong password.
   - Global `JwtAuthGuard` (APP_GUARD, secure by default) with `@Public()` and `@CurrentUser()`; HS256 only.
-  - Refresh tokens: opaque, SHA-256 hashed in `RefreshToken` table, rotated on each use, `familyId` per session, reuse detection revokes the family. Cookie `refresh_token`: httpOnly, SameSite=Lax, Path=/auth, Secure in production.
+  - Refresh tokens: opaque, SHA-256 hashed in `RefreshToken` table, rotated on each use, `familyId` per session, reuse detection revokes the family. Cookie `refresh_token`: httpOnly, SameSite=Lax, Path=/api/auth, Secure in production.
   - `configureApp()` in `src/app.setup.ts` holds global pipes/middleware, shared by `main.ts` and tests.
 - e2e tests: `npm run test:e2e` (18 tests). They use a separate `teamboard_test` database (created and migrated by `test/setup/global-setup.ts`, wiped before each test); override with `TEST_DATABASE_URL`. Jest maps `./x.js` imports to `.ts` for the generated Prisma client.
 - PowerShell 5.1 `Invoke-WebRequest` drops a manually set `Cookie` header: use `curl.exe` for manual cookie tests.
@@ -119,4 +119,16 @@ Comments, notifications and activity log come later.
 - Backend for build-path step 3 (projects, tasks, labels) is complete. Invitations and member management are step 4.
 - e2e: 83 tests. `test/utils/auth.ts` has `registerUser()`; tests add members directly with Prisma until invitations exist.
 
-**Next step:** open and merge the `feat/labels` PR, then the frontend in `apps/web`: auth pages (register, login, silent refresh), workspace and project pages, and the Kanban board with drag & drop.
+- PR #7 (labels) merged.
+- **All API routes are under the `/api` global prefix** (`app.setGlobalPrefix('api')` in `configureApp`), branch `refactor/api-prefix`. Paths elsewhere in this file omit the prefix: `/auth/login` means `/api/auth/login`. e2e: 84 tests.
+
+## Frontend architecture (decided Dec 29, 2026)
+- Next.js **16.5.3**, React 19, Tailwind 4, with `cacheComponents` and `partialPrefetching` on. Next 16 renamed `middleware` to `proxy` (`proxy.ts`). Before writing frontend code, read the relevant guide in `apps/web/node_modules/next/dist/docs/` (see `apps/web/AGENTS.md`).
+- The browser only talks to the frontend origin: a Next.js rewrite proxies `/api/*` to the NestJS server (same paths on both sides), so the refresh cookie stays first-party in production (Vercel + Render).
+- Authenticated pages are client components using **TanStack Query** (cache, optimistic drag & drop, later Socket.io updates). Server Components only for layout and public pages. The backend auth design is unchanged.
+- `AuthProvider`: silent refresh (`POST /api/auth/refresh`) on load; access token in memory only. API client adds the Bearer token and, on 401, refreshes once and retries. **Refresh is single-flight** (concurrent 401s share one refresh), otherwise reuse detection would revoke the session.
+- Route protection is client-side (redirect to `/login` when refresh fails), not `proxy.ts`: the refresh cookie (Path=/api/auth) is not sent to page routes. Real authorization stays in the backend guards.
+- Libraries: shadcn/ui, TanStack Query, dnd-kit, zod (check current versions on npm before installing).
+- Pages: `/login`, `/register`, `/workspaces`, `/workspaces/[workspaceId]` (projects, members), `/projects/[projectId]` (Kanban board, task details in a side panel).
+
+**Next step:** merge the `refactor/api-prefix` PR, then frontend setup (shadcn/ui, rewrite, API client, AuthProvider) with the login and register pages.
