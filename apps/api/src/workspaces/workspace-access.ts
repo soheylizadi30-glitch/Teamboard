@@ -60,6 +60,17 @@ export const RESOURCE_RESOLVERS = {
         })
       )?.project.workspaceId ?? null,
   },
+  label: {
+    param: 'labelId',
+    notFound: 'Label not found',
+    resolveWorkspaceId: async (prisma, id) =>
+      (
+        await prisma.label.findUnique({
+          where: { id },
+          select: { workspaceId: true },
+        })
+      )?.workspaceId ?? null,
+  },
 } satisfies Record<string, ResourceResolver>;
 
 export type WorkspaceResource = keyof typeof RESOURCE_RESOLVERS;
