@@ -48,6 +48,18 @@ export const RESOURCE_RESOLVERS = {
         })
       )?.workspaceId ?? null,
   },
+  task: {
+    param: 'taskId',
+    notFound: 'Task not found',
+    // task -> project -> workspace
+    resolveWorkspaceId: async (prisma, id) =>
+      (
+        await prisma.task.findUnique({
+          where: { id },
+          select: { project: { select: { workspaceId: true } } },
+        })
+      )?.project.workspaceId ?? null,
+  },
 } satisfies Record<string, ResourceResolver>;
 
 export type WorkspaceResource = keyof typeof RESOURCE_RESOLVERS;
