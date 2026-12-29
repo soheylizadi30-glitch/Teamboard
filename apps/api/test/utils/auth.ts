@@ -15,7 +15,7 @@ export async function registerUser(
   name = email.split('@')[0],
 ): Promise<TestUser> {
   const res = await request(app.getHttpServer())
-    .post('/auth/register')
+    .post('/api/auth/register')
     .send({ email, name, password: 'password123' })
     .expect(201);
 

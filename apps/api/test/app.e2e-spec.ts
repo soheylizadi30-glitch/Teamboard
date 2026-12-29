@@ -14,10 +14,19 @@ describe('AppController (e2e)', () => {
     await app.close();
   });
 
-  it('GET / is public', () => {
+  it('GET /api is public', () => {
     return request(app.getHttpServer())
-      .get('/')
+      .get('/api')
       .expect(200)
       .expect('Hello World!');
+  });
+
+  it('serves routes only under the /api prefix', async () => {
+    const server = app.getHttpServer();
+    await request(server).get('/').expect(404);
+    await request(server)
+      .post('/auth/login')
+      .send({ email: 'a@example.com', password: 'password123' })
+      .expect(404);
   });
 });

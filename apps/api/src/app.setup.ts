@@ -6,6 +6,10 @@ import cookieParser from 'cookie-parser';
  * so the tests run against exactly the same configuration as production.
  */
 export function configureApp(app: INestApplication): void {
+  // Every route lives under /api, so the frontend can proxy /api/* to this
+  // server with the same paths (and the same cookie paths) on both sides.
+  app.setGlobalPrefix('api');
+
   // Fills req.cookies (needed for the refresh token cookie).
   app.use(cookieParser());
 

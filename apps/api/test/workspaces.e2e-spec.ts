@@ -50,7 +50,7 @@ describe('Workspaces (e2e)', () => {
     bob = await registerUser(app, 'bob@example.com');
 
     const res = await as(alice)
-      .post('/workspaces', { name: "Alice's team" })
+      .post('/api/workspaces', { name: "Alice's team" })
       .expect(201);
     ({ id: workspaceId } = res.body as WorkspaceBody);
   });
@@ -69,18 +69,18 @@ describe('Workspaces (e2e)', () => {
 
     it('returns the workspace with the caller role', async () => {
       const res = await as(bob)
-        .post('/workspaces', { name: '  Bob HQ  ' })
+        .post('/api/workspaces', { name: '  Bob HQ  ' })
         .expect(201);
       expect(res.body).toMatchObject({ name: 'Bob HQ', role: Role.OWNER });
     });
 
     it('rejects an empty name', async () => {
-      await as(alice).post('/workspaces', { name: '   ' }).expect(400);
+      await as(alice).post('/api/workspaces', { name: '   ' }).expect(400);
     });
 
     it('requires authentication', async () => {
       await request(app.getHttpServer())
-        .post('/workspaces')
+        .post('/api/workspaces')
         .send({ name: 'No auth' })
         .expect(401);
     });
@@ -88,11 +88,11 @@ describe('Workspaces (e2e)', () => {
 
   describe('GET /workspaces', () => {
     it('lists only the workspaces the caller belongs to', async () => {
-      await as(bob).post('/workspaces', { name: 'Bob HQ' }).expect(201);
+      await as(bob).post('/api/workspaces', { name: 'Bob HQ' }).expect(201);
 
-      const aliceList = (await as(alice).get('/workspaces').expect(200))
+      const aliceList = (await as(alice).get('/api/workspaces').expect(200))
         .body as WorkspaceBody[];
-      const bobList = (await as(bob).get('/workspaces').expect(200))
+      const bobList = (await as(bob).get('/api/workspaces').expect(200))
         .body as WorkspaceBody[];
 
       expect(aliceList.map((w) => w.name)).toEqual(["Alice's team"]);
@@ -102,7 +102,7 @@ describe('Workspaces (e2e)', () => {
 
   describe('isolation: a non-member cannot reach the workspace', () => {
     it('gets 404 on every route, as if it did not exist', async () => {
-      const url = `/workspaces/${workspaceId}`;
+      const url = `/api/workspaces/${workspaceId}`;
       await as(bob).get(url).expect(404);
       await as(bob).get(`${url}/members`).expect(404);
       await as(bob).patch(url, { name: 'Hacked' }).expect(404);
@@ -115,9 +115,9 @@ describe('Workspaces (e2e)', () => {
     });
 
     it('cannot tell a hidden workspace from a missing one', async () => {
-      const hidden = await as(bob).get(`/workspaces/${workspaceId}`);
+      const hidden = await as(bob).get(`/api/workspaces/${workspaceId}`);
       const missing = await as(bob).get(
-        '/workspaces/00000000-0000-4000-8000-000000000000',
+        '/api/workspaces/00000000-0000-4000-8000-000000000000',
       );
 
       expect(hidden.status).toBe(404);
@@ -125,14 +125,14 @@ describe('Workspaces (e2e)', () => {
     });
 
     it('answers 404, not 500, for an id that is not a UUID', async () => {
-      await as(alice).get('/workspaces/not-a-uuid').expect(404);
+      await as(alice).get('/api/workspaces/not-a-uuid').expect(404);
     });
   });
 
   describe('role permissions', () => {
     it('MEMBER can read but not rename or delete', async () => {
       await addMember(bob, Role.MEMBER);
-      const url = `/workspaces/${workspaceId}`;
+      const url = `/api/workspaces/${workspaceId}`;
 
       const res = await as(bob).get(url).expect(200);
       expect(res.body).toMatchObject({ id: workspaceId, role: Role.MEMBER });
@@ -144,7 +144,7 @@ describe('Workspaces (e2e)', () => {
 
     it('ADMIN can rename but not delete', async () => {
       await addMember(bob, Role.ADMIN);
-      const url = `/workspaces/${workspaceId}`;
+      const url = `/api/workspaces/${workspaceId}`;
 
       const res = await as(bob).patch(url, { name: 'Renamed' }).expect(200);
       expect(res.body).toMatchObject({ name: 'Renamed', role: Role.ADMIN });
@@ -155,9 +155,9 @@ describe('Workspaces (e2e)', () => {
     it('OWNER can delete, which also removes the memberships', async () => {
       await addMember(bob, Role.MEMBER);
 
-      await as(alice).delete(`/workspaces/${workspaceId}`).expect(204);
+      await as(alice).delete(`/api/workspaces/${workspaceId}`).expect(204);
 
-      await as(alice).get(`/workspaces/${workspaceId}`).expect(404);
+      await as(alice).get(`/api/workspaces/${workspaceId}`).expect(404);
       expect(await prisma.membership.count({ where: { workspaceId } })).toBe(
         0,
       );
@@ -169,7 +169,7 @@ describe('Workspaces (e2e)', () => {
       await addMember(bob, Role.ADMIN);
 
       const res = await as(bob)
-        .get(`/workspaces/${workspaceId}/members`)
+        .get(`/api/workspaces/${workspaceId}/members`)
         .expect(200);
       const members = res.body as {
         role: Role;

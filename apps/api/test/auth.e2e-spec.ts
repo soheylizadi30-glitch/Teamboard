@@ -25,11 +25,11 @@ describe('Auth (e2e)', () => {
   let prisma: PrismaService;
 
   const register = (body: object = USER) =>
-    request(app.getHttpServer()).post('/auth/register').send(body);
+    request(app.getHttpServer()).post('/api/auth/register').send(body);
   const login = (body: object) =>
-    request(app.getHttpServer()).post('/auth/login').send(body);
+    request(app.getHttpServer()).post('/api/auth/login').send(body);
   const refresh = (cookie?: string) => {
-    const req = request(app.getHttpServer()).post('/auth/refresh');
+    const req = request(app.getHttpServer()).post('/api/auth/refresh');
     return cookie ? req.set('Cookie', cookie) : req;
   };
 
@@ -59,7 +59,7 @@ describe('Auth (e2e)', () => {
 
       const setCookie = String(res.headers['set-cookie']);
       expect(setCookie).toContain('HttpOnly');
-      expect(setCookie).toContain('Path=/auth');
+      expect(setCookie).toContain('Path=/api/auth');
       expect(setCookie).toContain('SameSite=Lax');
     });
 
@@ -134,7 +134,7 @@ describe('Auth (e2e)', () => {
     });
 
     const me = (token?: string) => {
-      const req = request(app.getHttpServer()).get('/auth/me');
+      const req = request(app.getHttpServer()).get('/api/auth/me');
       return token ? req.set('Authorization', `Bearer ${token}`) : req;
     };
 
@@ -214,7 +214,7 @@ describe('Auth (e2e)', () => {
       const cookie = refreshCookie(await register().expect(201));
 
       const res = await request(app.getHttpServer())
-        .post('/auth/logout')
+        .post('/api/auth/logout')
         .set('Cookie', cookie)
         .expect(204);
       expect(String(res.headers['set-cookie'])).toContain(
@@ -225,7 +225,7 @@ describe('Auth (e2e)', () => {
     });
 
     it('succeeds even without a session', async () => {
-      await request(app.getHttpServer()).post('/auth/logout').expect(204);
+      await request(app.getHttpServer()).post('/api/auth/logout').expect(204);
     });
   });
 });
