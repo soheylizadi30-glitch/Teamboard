@@ -52,11 +52,11 @@ describe('Labels (e2e)', () => {
     workspaceId: string,
     body: object,
   ): Promise<LabelBody> =>
-    (await as(user).post(`/workspaces/${workspaceId}/labels`, body).expect(201))
+    (await as(user).post(`/api/workspaces/${workspaceId}/labels`, body).expect(201))
       .body as LabelBody;
 
   const taskLabels = async (taskId: string) =>
-    ((await as(alice).get(`/tasks/${taskId}`).expect(200)).body as TaskBody)
+    ((await as(alice).get(`/api/tasks/${taskId}`).expect(200)).body as TaskBody)
       .labels;
 
   beforeAll(async () => {
@@ -70,11 +70,11 @@ describe('Labels (e2e)', () => {
     carol = await registerUser(app, 'carol@example.com');
 
     workspaceA = (
-      (await as(alice).post('/workspaces', { name: 'A' }).expect(201))
+      (await as(alice).post('/api/workspaces', { name: 'A' }).expect(201))
         .body as { id: string }
     ).id;
     workspaceB = (
-      (await as(bob).post('/workspaces', { name: 'B' }).expect(201))
+      (await as(bob).post('/api/workspaces', { name: 'B' }).expect(201))
         .body as { id: string }
     ).id;
     await prisma.membership.create({
@@ -84,14 +84,14 @@ describe('Labels (e2e)', () => {
     const projectA = (
       (
         await as(alice)
-          .post(`/workspaces/${workspaceA}/projects`, { name: 'P' })
+          .post(`/api/workspaces/${workspaceA}/projects`, { name: 'P' })
           .expect(201)
       ).body as { id: string }
     ).id;
     taskA = (
       (
         await as(alice)
-          .post(`/projects/${projectA}/tasks`, { title: 'Fix login' })
+          .post(`/api/projects/${projectA}/tasks`, { title: 'Fix login' })
           .expect(201)
       ).body as { id: string }
     ).id;
@@ -118,7 +118,7 @@ describe('Labels (e2e)', () => {
 
     it('rejects a duplicate name in the same workspace with 409', async () => {
       await as(alice)
-        .post(`/workspaces/${workspaceA}/labels`, {
+        .post(`/api/workspaces/${workspaceA}/labels`, {
           name: 'bug',
           color: '#22c55e',
         })
@@ -131,13 +131,13 @@ describe('Labels (e2e)', () => {
 
     it('rejects an invalid color', async () => {
       await as(alice)
-        .post(`/workspaces/${workspaceA}/labels`, { name: 'x', color: 'red' })
+        .post(`/api/workspaces/${workspaceA}/labels`, { name: 'x', color: 'red' })
         .expect(400);
     });
 
     it('lists only the workspace’s labels', async () => {
       const res = await as(carol)
-        .get(`/workspaces/${workspaceA}/labels`)
+        .get(`/api/workspaces/${workspaceA}/labels`)
         .expect(200);
       expect((res.body as LabelBody[]).map((l) => l.name)).toEqual(['bug']);
     });
@@ -148,40 +148,40 @@ describe('Labels (e2e)', () => {
         color: '#f97316',
       });
       await as(alice)
-        .patch(`/labels/${urgent.id}`, { name: 'bug' })
+        .patch(`/api/labels/${urgent.id}`, { name: 'bug' })
         .expect(409);
     });
 
     it('MEMBER can read labels but not create, edit or delete them', async () => {
       await as(carol)
-        .post(`/workspaces/${workspaceA}/labels`, {
+        .post(`/api/workspaces/${workspaceA}/labels`, {
           name: 'x',
           color: '#111111',
         })
         .expect(403);
-      await as(carol).patch(`/labels/${bug.id}`, { name: 'x' }).expect(403);
-      await as(carol).delete(`/labels/${bug.id}`).expect(403);
+      await as(carol).patch(`/api/labels/${bug.id}`, { name: 'x' }).expect(403);
+      await as(carol).delete(`/api/labels/${bug.id}`).expect(403);
     });
 
     it('another workspace’s label is not found', async () => {
       await as(alice)
-        .patch(`/labels/${foreignLabel.id}`, { name: 'hacked' })
+        .patch(`/api/labels/${foreignLabel.id}`, { name: 'hacked' })
         .expect(404);
-      await as(alice).delete(`/labels/${foreignLabel.id}`).expect(404);
+      await as(alice).delete(`/api/labels/${foreignLabel.id}`).expect(404);
     });
   });
 
   describe('labels on tasks', () => {
     it('a MEMBER attaches and detaches a label', async () => {
-      await as(carol).put(`/tasks/${taskA}/labels/${bug.id}`).expect(204);
+      await as(carol).put(`/api/tasks/${taskA}/labels/${bug.id}`).expect(204);
       expect((await taskLabels(taskA)).map((l) => l.name)).toEqual(['bug']);
 
-      await as(carol).delete(`/tasks/${taskA}/labels/${bug.id}`).expect(204);
+      await as(carol).delete(`/api/tasks/${taskA}/labels/${bug.id}`).expect(204);
       expect(await taskLabels(taskA)).toEqual([]);
     });
 
     it('attaching twice and detaching twice are idempotent', async () => {
-      const url = `/tasks/${taskA}/labels/${bug.id}`;
+      const url = `/api/tasks/${taskA}/labels/${bug.id}`;
       await as(carol).put(url).expect(204);
       await as(carol).put(url).expect(204);
       expect(await prisma.taskLabel.count()).toBe(1);
@@ -192,11 +192,11 @@ describe('Labels (e2e)', () => {
     });
 
     it('shows labels on board cards, as plain label objects', async () => {
-      await as(alice).put(`/tasks/${taskA}/labels/${bug.id}`).expect(204);
+      await as(alice).put(`/api/tasks/${taskA}/labels/${bug.id}`).expect(204);
 
       const task = await prisma.task.findUniqueOrThrow({ where: { id: taskA } });
       const board = (
-        await as(alice).get(`/projects/${task.projectId}/tasks`).expect(200)
+        await as(alice).get(`/api/projects/${task.projectId}/tasks`).expect(200)
       ).body as TaskBody[];
 
       expect(board[0].labels).toEqual([
@@ -206,10 +206,10 @@ describe('Labels (e2e)', () => {
 
     it('a label of another workspace cannot be attached (IDOR) and looks missing', async () => {
       const foreign = await as(alice).put(
-        `/tasks/${taskA}/labels/${foreignLabel.id}`,
+        `/api/tasks/${taskA}/labels/${foreignLabel.id}`,
       );
       const missing = await as(alice).put(
-        `/tasks/${taskA}/labels/00000000-0000-4000-8000-000000000000`,
+        `/api/tasks/${taskA}/labels/00000000-0000-4000-8000-000000000000`,
       );
 
       expect(foreign.status).toBe(404);
@@ -218,18 +218,18 @@ describe('Labels (e2e)', () => {
     });
 
     it('a malformed label id is a 404, not a 500', async () => {
-      await as(alice).put(`/tasks/${taskA}/labels/not-a-uuid`).expect(404);
+      await as(alice).put(`/api/tasks/${taskA}/labels/not-a-uuid`).expect(404);
     });
 
     it('an outsider cannot label the task', async () => {
       await as(bob)
-        .put(`/tasks/${taskA}/labels/${foreignLabel.id}`)
+        .put(`/api/tasks/${taskA}/labels/${foreignLabel.id}`)
         .expect(404);
     });
 
     it('deleting a label removes it from every task', async () => {
-      await as(alice).put(`/tasks/${taskA}/labels/${bug.id}`).expect(204);
-      await as(alice).delete(`/labels/${bug.id}`).expect(204);
+      await as(alice).put(`/api/tasks/${taskA}/labels/${bug.id}`).expect(204);
+      await as(alice).delete(`/api/labels/${bug.id}`).expect(204);
 
       expect(await taskLabels(taskA)).toEqual([]);
     });

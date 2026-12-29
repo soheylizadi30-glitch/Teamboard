@@ -34,7 +34,7 @@ export class AuthController {
       httpOnly: true, // not readable from JavaScript (protects against XSS theft)
       secure: config.get('NODE_ENV') === 'production', // HTTPS only in production
       sameSite: 'lax', // not sent on cross-site POSTs (protects /refresh from CSRF)
-      path: '/auth', // only sent to the auth routes, not to every API call
+      path: '/api/auth', // only sent to the auth routes, not to every API call
     };
   }
 

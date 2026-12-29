@@ -52,7 +52,7 @@ describe('Tasks (e2e)', () => {
     projectId: string,
     body: object,
   ): Promise<TaskBody> =>
-    (await as(user).post(`/projects/${projectId}/tasks`, body).expect(201))
+    (await as(user).post(`/api/projects/${projectId}/tasks`, body).expect(201))
       .body as TaskBody;
 
   const move = (
@@ -60,12 +60,12 @@ describe('Tasks (e2e)', () => {
     taskId: string,
     status: TaskStatus,
     afterTaskId: string | null = null,
-  ) => as(user).post(`/tasks/${taskId}/move`, { status, afterTaskId });
+  ) => as(user).post(`/api/tasks/${taskId}/move`, { status, afterTaskId });
 
   /** Titles of the board, column by column, in order. */
   const boardTitles = async (projectId: string) => {
     const tasks = (
-      await as(alice).get(`/projects/${projectId}/tasks`).expect(200)
+      await as(alice).get(`/api/projects/${projectId}/tasks`).expect(200)
     ).body as TaskBody[];
     const columns: Record<string, string[]> = {};
     for (const t of tasks) {
@@ -86,11 +86,11 @@ describe('Tasks (e2e)', () => {
     dave = await registerUser(app, 'dave@example.com');
 
     const workspaceA = (
-      (await as(alice).post('/workspaces', { name: 'A' }).expect(201))
+      (await as(alice).post('/api/workspaces', { name: 'A' }).expect(201))
         .body as { id: string }
     ).id;
     const workspaceB = (
-      (await as(bob).post('/workspaces', { name: 'B' }).expect(201))
+      (await as(bob).post('/api/workspaces', { name: 'B' }).expect(201))
         .body as { id: string }
     ).id;
     await prisma.membership.createMany({
@@ -103,14 +103,14 @@ describe('Tasks (e2e)', () => {
     projectA = (
       (
         await as(alice)
-          .post(`/workspaces/${workspaceA}/projects`, { name: 'Project A' })
+          .post(`/api/workspaces/${workspaceA}/projects`, { name: 'Project A' })
           .expect(201)
       ).body as { id: string }
     ).id;
     projectB = (
       (
         await as(bob)
-          .post(`/workspaces/${workspaceB}/projects`, { name: 'Project B' })
+          .post(`/api/workspaces/${workspaceB}/projects`, { name: 'Project B' })
           .expect(201)
       ).body as { id: string }
     ).id;
@@ -155,7 +155,7 @@ describe('Tasks (e2e)', () => {
     });
 
     it('rejects an invalid status, due date or empty title', async () => {
-      const url = `/projects/${projectA}/tasks`;
+      const url = `/api/projects/${projectA}/tasks`;
       await as(alice).post(url, { title: 'x', status: 'BLOCKED' }).expect(400);
       await as(alice).post(url, { title: 'x', dueDate: 'tomorrow' }).expect(400);
       await as(alice).post(url, { title: '' }).expect(400);
@@ -163,7 +163,7 @@ describe('Tasks (e2e)', () => {
 
     it('rejects a position sent by the client', async () => {
       await as(alice)
-        .post(`/projects/${projectA}/tasks`, { title: 'x', position: -1 })
+        .post(`/api/projects/${projectA}/tasks`, { title: 'x', position: -1 })
         .expect(400);
     });
   });
@@ -171,7 +171,7 @@ describe('Tasks (e2e)', () => {
   describe('IDOR: tasks of another workspace are unreachable', () => {
     it('Alice gets 404 on every route of Bob’s task', async () => {
       const task = await createTask(bob, projectB, { title: 'Secret' });
-      const url = `/tasks/${task.id}`;
+      const url = `/api/tasks/${task.id}`;
 
       await as(alice).get(url).expect(404);
       await as(alice).patch(url, { title: 'Hacked' }).expect(404);
@@ -186,9 +186,9 @@ describe('Tasks (e2e)', () => {
 
     it('Alice cannot create or list tasks in Bob’s project', async () => {
       await as(alice)
-        .post(`/projects/${projectB}/tasks`, { title: 'Intruder' })
+        .post(`/api/projects/${projectB}/tasks`, { title: 'Intruder' })
         .expect(404);
-      await as(alice).get(`/projects/${projectB}/tasks`).expect(404);
+      await as(alice).get(`/api/projects/${projectB}/tasks`).expect(404);
     });
   });
 
@@ -202,14 +202,14 @@ describe('Tasks (e2e)', () => {
       expect(task.assignee).not.toHaveProperty('passwordHash');
 
       const res = await as(alice)
-        .patch(`/tasks/${task.id}`, { assigneeId: null })
+        .patch(`/api/tasks/${task.id}`, { assigneeId: null })
         .expect(200);
       expect((res.body as TaskBody).assigneeId).toBeNull();
     });
 
     it('cannot be someone outside the workspace', async () => {
       await as(alice)
-        .post(`/projects/${projectA}/tasks`, {
+        .post(`/api/projects/${projectA}/tasks`, {
           title: 'Review',
           assigneeId: bob.id,
         })
@@ -217,7 +217,7 @@ describe('Tasks (e2e)', () => {
 
       const task = await createTask(alice, projectA, { title: 'Review' });
       await as(alice)
-        .patch(`/tasks/${task.id}`, { assigneeId: bob.id })
+        .patch(`/api/tasks/${task.id}`, { assigneeId: bob.id })
         .expect(400);
     });
   });
@@ -232,11 +232,11 @@ describe('Tasks (e2e)', () => {
 
       expect(await boardTitles(projectA)).toEqual({ TODO: ['Release'] });
 
-      const board = (await as(alice).get(`/projects/${projectA}/tasks`))
+      const board = (await as(alice).get(`/api/projects/${projectA}/tasks`))
         .body as TaskBody[];
       expect(board[0]._count).toEqual({ subtasks: 1 });
 
-      const detail = (await as(alice).get(`/tasks/${parent.id}`).expect(200))
+      const detail = (await as(alice).get(`/api/tasks/${parent.id}`).expect(200))
         .body as TaskBody;
       expect(detail.subtasks?.map((s) => s.title)).toEqual(['Changelog']);
     });
@@ -245,7 +245,7 @@ describe('Tasks (e2e)', () => {
       const foreign = await createTask(bob, projectB, { title: 'Bob task' });
 
       await as(alice)
-        .post(`/projects/${projectA}/tasks`, {
+        .post(`/api/projects/${projectA}/tasks`, {
           title: 'Sneaky',
           parentId: foreign.id,
         })
@@ -260,7 +260,7 @@ describe('Tasks (e2e)', () => {
       });
 
       await as(alice)
-        .post(`/projects/${projectA}/tasks`, {
+        .post(`/api/projects/${projectA}/tasks`, {
           title: 'Grandchild',
           parentId: child.id,
         })
@@ -274,7 +274,7 @@ describe('Tasks (e2e)', () => {
         parentId: parent.id,
       });
 
-      await as(alice).delete(`/tasks/${parent.id}`).expect(204);
+      await as(alice).delete(`/api/tasks/${parent.id}`).expect(204);
       expect(await prisma.task.count({ where: { id: child.id } })).toBe(0);
     });
   });
@@ -355,7 +355,7 @@ describe('Tasks (e2e)', () => {
 
     it('cannot change status through PATCH', async () => {
       await as(carol)
-        .patch(`/tasks/${a.id}`, { status: TaskStatus.DONE })
+        .patch(`/api/tasks/${a.id}`, { status: TaskStatus.DONE })
         .expect(400);
     });
   });
@@ -363,18 +363,18 @@ describe('Tasks (e2e)', () => {
   describe('DELETE /tasks/:taskId', () => {
     it('a MEMBER can delete a task they created', async () => {
       const task = await createTask(carol, projectA, { title: 'Mine' });
-      await as(carol).delete(`/tasks/${task.id}`).expect(204);
+      await as(carol).delete(`/api/tasks/${task.id}`).expect(204);
     });
 
     it('a MEMBER cannot delete someone else’s task', async () => {
       const task = await createTask(dave, projectA, { title: 'Dave’s' });
-      await as(carol).delete(`/tasks/${task.id}`).expect(403);
+      await as(carol).delete(`/api/tasks/${task.id}`).expect(403);
       expect(await prisma.task.count({ where: { id: task.id } })).toBe(1);
     });
 
     it('an ADMIN or OWNER can delete any task', async () => {
       const task = await createTask(dave, projectA, { title: 'Dave’s' });
-      await as(alice).delete(`/tasks/${task.id}`).expect(204);
+      await as(alice).delete(`/api/tasks/${task.id}`).expect(204);
     });
   });
 });

@@ -43,7 +43,7 @@ describe('Projects (e2e)', () => {
   };
 
   const createWorkspace = async (owner: TestUser, name: string) =>
-    ((await as(owner).post('/workspaces', { name }).expect(201)).body as {
+    ((await as(owner).post('/api/workspaces', { name }).expect(201)).body as {
       id: string;
     }).id;
 
@@ -54,7 +54,7 @@ describe('Projects (e2e)', () => {
   ) =>
     ((
       await as(owner)
-        .post(`/workspaces/${workspaceId}/projects`, { name })
+        .post(`/api/workspaces/${workspaceId}/projects`, { name })
         .expect(201)
     ).body as ProjectBody).id;
 
@@ -86,7 +86,7 @@ describe('Projects (e2e)', () => {
   describe('create and list', () => {
     it('creates a project in the workspace from the URL', async () => {
       const res = await as(alice)
-        .post(`/workspaces/${workspaceA}/projects`, {
+        .post(`/api/workspaces/${workspaceA}/projects`, {
           name: '  Website  ',
           description: 'Marketing site',
         })
@@ -101,7 +101,7 @@ describe('Projects (e2e)', () => {
 
     it('lists only the projects of that workspace', async () => {
       const res = await as(alice)
-        .get(`/workspaces/${workspaceA}/projects`)
+        .get(`/api/workspaces/${workspaceA}/projects`)
         .expect(200);
 
       expect((res.body as ProjectBody[]).map((p) => p.name)).toEqual([
@@ -111,7 +111,7 @@ describe('Projects (e2e)', () => {
 
     it('rejects a workspaceId in the body (mass assignment)', async () => {
       await as(alice)
-        .post(`/workspaces/${workspaceA}/projects`, {
+        .post(`/api/workspaces/${workspaceA}/projects`, {
           name: 'Sneaky',
           workspaceId: workspaceB,
         })
@@ -120,14 +120,14 @@ describe('Projects (e2e)', () => {
 
     it('rejects an empty name', async () => {
       await as(alice)
-        .post(`/workspaces/${workspaceA}/projects`, { name: '' })
+        .post(`/api/workspaces/${workspaceA}/projects`, { name: '' })
         .expect(400);
     });
   });
 
   describe('IDOR: a project of another workspace is unreachable', () => {
     it('Alice gets 404 on every route of Bob’s project', async () => {
-      const url = `/projects/${projectB}`;
+      const url = `/api/projects/${projectB}`;
       await as(alice).get(url).expect(404);
       await as(alice).patch(url, { name: 'Hacked' }).expect(404);
       await as(alice).delete(url).expect(404);
@@ -140,21 +140,21 @@ describe('Projects (e2e)', () => {
 
     it('Alice cannot create or list projects in Bob’s workspace', async () => {
       await as(alice)
-        .post(`/workspaces/${workspaceB}/projects`, { name: 'Intruder' })
+        .post(`/api/workspaces/${workspaceB}/projects`, { name: 'Intruder' })
         .expect(404);
-      await as(alice).get(`/workspaces/${workspaceB}/projects`).expect(404);
+      await as(alice).get(`/api/workspaces/${workspaceB}/projects`).expect(404);
     });
 
     it('a hidden project looks exactly like a missing one', async () => {
-      const hidden = await as(alice).get(`/projects/${projectB}`);
-      const missing = await as(alice).get(`/projects/${MISSING_ID}`);
+      const hidden = await as(alice).get(`/api/projects/${projectB}`);
+      const missing = await as(alice).get(`/api/projects/${MISSING_ID}`);
 
       expect(hidden.status).toBe(404);
       expect(hidden.body).toEqual(missing.body);
     });
 
     it('answers 404, not 500, for an id that is not a UUID', async () => {
-      await as(alice).get('/projects/not-a-uuid').expect(404);
+      await as(alice).get('/api/projects/not-a-uuid').expect(404);
     });
   });
 
@@ -162,16 +162,16 @@ describe('Projects (e2e)', () => {
     it('MEMBER can read projects but not create, edit or delete them', async () => {
       await addToWorkspaceA(carol, Role.MEMBER);
 
-      await as(carol).get(`/workspaces/${workspaceA}/projects`).expect(200);
-      await as(carol).get(`/projects/${projectA}`).expect(200);
+      await as(carol).get(`/api/workspaces/${workspaceA}/projects`).expect(200);
+      await as(carol).get(`/api/projects/${projectA}`).expect(200);
 
       await as(carol)
-        .post(`/workspaces/${workspaceA}/projects`, { name: 'Nope' })
+        .post(`/api/workspaces/${workspaceA}/projects`, { name: 'Nope' })
         .expect(403);
       await as(carol)
-        .patch(`/projects/${projectA}`, { name: 'Nope' })
+        .patch(`/api/projects/${projectA}`, { name: 'Nope' })
         .expect(403);
-      await as(carol).delete(`/projects/${projectA}`).expect(403);
+      await as(carol).delete(`/api/projects/${projectA}`).expect(403);
     });
 
     it('ADMIN can create, edit and delete projects', async () => {
@@ -179,22 +179,22 @@ describe('Projects (e2e)', () => {
 
       const created = await createProject(carol, workspaceA, 'By Carol');
       await as(carol)
-        .patch(`/projects/${created}`, { name: 'Renamed' })
+        .patch(`/api/projects/${created}`, { name: 'Renamed' })
         .expect(200);
-      await as(carol).delete(`/projects/${created}`).expect(204);
+      await as(carol).delete(`/api/projects/${created}`).expect(204);
 
-      await as(carol).get(`/projects/${created}`).expect(404);
+      await as(carol).get(`/api/projects/${created}`).expect(404);
     });
   });
 
   describe('PATCH /projects/:projectId', () => {
     it('changes only the fields that are sent, and null clears the description', async () => {
       await as(alice)
-        .patch(`/projects/${projectA}`, { description: 'First version' })
+        .patch(`/api/projects/${projectA}`, { description: 'First version' })
         .expect(200);
 
       const renamed = await as(alice)
-        .patch(`/projects/${projectA}`, { name: 'Renamed' })
+        .patch(`/api/projects/${projectA}`, { name: 'Renamed' })
         .expect(200);
       expect(renamed.body).toMatchObject({
         name: 'Renamed',
@@ -202,7 +202,7 @@ describe('Projects (e2e)', () => {
       });
 
       const cleared = await as(alice)
-        .patch(`/projects/${projectA}`, { description: null })
+        .patch(`/api/projects/${projectA}`, { description: null })
         .expect(200);
       expect(cleared.body).toMatchObject({
         name: 'Renamed',
@@ -212,13 +212,13 @@ describe('Projects (e2e)', () => {
 
     it('rejects a null name', async () => {
       await as(alice)
-        .patch(`/projects/${projectA}`, { name: null })
+        .patch(`/api/projects/${projectA}`, { name: null })
         .expect(400);
     });
   });
 
   it('deleting a workspace deletes its projects', async () => {
-    await as(alice).delete(`/workspaces/${workspaceA}`).expect(204);
+    await as(alice).delete(`/api/workspaces/${workspaceA}`).expect(204);
 
     expect(await prisma.project.count({ where: { id: projectA } })).toBe(0);
     expect(await prisma.project.count({ where: { id: projectB } })).toBe(1);
