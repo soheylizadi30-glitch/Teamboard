@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { PageLoading } from "@/components/app/page-loading";
 import { useAuth } from "@/lib/auth/auth-provider";
 
 /**
@@ -23,11 +24,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }, [state.status, router, pathname]);
 
   if (state.status !== "authenticated") {
-    return (
-      <p className="p-8 text-center text-sm text-muted-foreground" aria-live="polite">
-        Loading…
-      </p>
-    );
+    return <PageLoading />;
   }
   return children;
 }

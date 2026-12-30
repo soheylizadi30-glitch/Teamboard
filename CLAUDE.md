@@ -141,4 +141,12 @@ Comments, notifications and activity log come later.
   - Pages: `/` (landing), `/login`, `/register` (route group `(auth)`), `/workspaces` (placeholder). Forms validate with zod schemas mirroring the API DTOs.
   - CI web job now runs `npm test`.
 
-**Next step:** merge the `feat/web-auth` PR, then the workspaces pages (list, create, workspace page with projects and members).
+- PR #9 (frontend auth) merged.
+- Workspaces pages on branch `feat/web-workspaces`:
+  - Route group `(app)` for logged-in pages. **Its layout always renders the header and `{children}`; each page wraps its content in `<Suspense><RequireAuth>…</RequireAuth></Suspense>`.** A layout that swaps `{children}` for a loading/login screen drops the pages from prerendering ("could not validate instant navigation" insight). The header shows the user and Log out only when authenticated.
+  - `/workspaces` (list with role badges, create form → opens the new workspace) and `/workspaces/[workspaceId]` (projects; create-project form shown to ADMIN+; members). Dynamic params are read with `use(params)` behind Suspense. A 404 from the API shows "Workspace not found" (missing and not-a-member are indistinguishable by design).
+  - Data layer: `src/lib/api/workspaces.ts`, TanStack Query hooks and keys in `src/lib/queries/workspaces.ts` (`["workspaces"]`, `["workspaces", id]`, `[..., "members"]`, `[..., "projects"]`), `src/lib/roles.ts` (UI-only role ranking), `src/lib/validation.ts`.
+  - API errors with no message (5xx, proxy cannot reach the API) or network failures show "The server is not responding".
+  - Web unit tests: 24.
+
+**Next step:** merge the `feat/web-workspaces` PR, then the Kanban board page `/projects/[projectId]` (columns, cards, drag & drop with dnd-kit and optimistic `move`, task details panel).

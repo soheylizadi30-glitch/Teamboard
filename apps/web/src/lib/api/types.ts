@@ -15,6 +15,33 @@ export interface AuthResponse {
   accessToken: string;
 }
 
+export type Role = "OWNER" | "ADMIN" | "MEMBER";
+
+/** A workspace as seen by the current user: includes their role in it. */
+export interface Workspace {
+  id: string;
+  name: string;
+  role: Role;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceMember {
+  membershipId: string;
+  role: Role;
+  joinedAt: string;
+  user: User;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string | null;
+  workspaceId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** Error body produced by NestJS exceptions and the ValidationPipe. */
 export interface ApiErrorBody {
   statusCode: number;
